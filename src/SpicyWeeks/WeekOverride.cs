@@ -7,7 +7,7 @@ using Il2CppInterop.Common.Attributes;
 using Hex;
 using Hex.QuestScript;
 using SessionData = Hex.Session.Data.Data;
-using LocTable = Il2CppSystem.Collections.Generic.Dictionary<string, cax>;
+using LocTable = Il2CppSystem.Collections.Generic.Dictionary<string, cbh>;
 
 namespace SpicyWeeks;
 
@@ -32,13 +32,13 @@ internal static class WeekOverride
 
     private static MethodInfo _lookup;
 
-    // The picker: edu X(SerializableRandom) on the week-picker class. The obfuscator adds decoy copies that
+    // The picker: WeekResult X(SerializableRandom) on the week-picker class. The obfuscator adds decoy copies that
     // nothing calls; the interop's CallerCount tells the real one apart (falls back to every copy).
     static IEnumerable<MethodBase> TargetMethods() => Called(PickerMethods(typeof(SerializableRandom)));
 
     private static IEnumerable<MethodInfo> PickerMethods(Type parameter) =>
-        typeof(edw).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
-            .Where(m => m.ReturnType == typeof(edu)
+        typeof(WeekPicker).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(m => m.ReturnType == typeof(WeekResult)
                         && m.GetParameters() is { Length: 1 } p
                         && p[0].ParameterType == parameter);
 
@@ -51,14 +51,14 @@ internal static class WeekOverride
 
     private static int Callers(MethodInfo m) => m.GetCustomAttribute<CallerCountAttribute>()?.Count ?? 0;
 
-    // The picker's sid lookup: edu X(string), the most-called copy.
-    private static edu Lookup(edw picker, string sid)
+    // The picker's sid lookup: WeekResult X(string), the most-called copy.
+    private static WeekResult Lookup(WeekPicker picker, string sid)
     {
         _lookup ??= PickerMethods(typeof(string)).OrderByDescending(Callers).FirstOrDefault();
-        return _lookup?.Invoke(picker, new object[] { sid }) as edu;
+        return _lookup?.Invoke(picker, new object[] { sid }) as WeekResult;
     }
 
-    static void Postfix(edw __instance, ref edu __result)
+    static void Postfix(WeekPicker __instance, ref WeekResult __result)
     {
         try
         {
@@ -79,7 +79,7 @@ internal static class WeekOverride
             }
 
             // Banned effects apply on every map, scripted or random.
-            var rolled = __result?.ckbv?.sid;
+            var rolled = __result?.cnab?.sid;
             if (rolled == null || !Plugin.BannedEffectSids().Contains(rolled)) return;
             if (ReplaceWithCalm(__instance, ref __result, out var quiet))
                 Plugin.L.LogInfo($"Banned effect {rolled} rolled; replaced with {quiet.Sid}");
@@ -91,7 +91,7 @@ internal static class WeekOverride
     }
 
     // Week of Calm from the week picker, Month of Calm from the month picker.
-    private static bool ReplaceWithCalm(edw picker, ref edu result, out (string Sid, string Name, string Desc) calm)
+    private static bool ReplaceWithCalm(WeekPicker picker, ref WeekResult result, out (string Sid, string Name, string Desc) calm)
     {
         foreach (var candidate in Calm)
         {
@@ -111,30 +111,30 @@ internal static class WeekOverride
     {
         if (_loc == null) return;
         foreach (var (sid, text) in Originals)
-            if (_loc.TryGetValue(sid, out var entry)) entry.ccea = text;
+            if (_loc.TryGetValue(sid, out var entry)) entry.cenc = text;
         Originals.Clear();
     }
 
-    // Localized text lives in the text provider's sid → entry table (iv.buwo.ccdq); the shown string is
+    // Localized text lives in the text provider's sid → entry table (iw.bxcy.cems); the shown string is
     // the entry's second field (the one the provider's lookup returns).
     private static void SetText(string sid, string text)
     {
-        _loc ??= iv.buwo?.ccdq;
+        _loc ??= iw.bxcy?.cems;
         if (_loc == null || !_loc.TryGetValue(sid, out var entry))
         {
             Plugin.L.LogWarning($"Localization entry {sid} not found; invasion week keeps Calm's text");
             return;
         }
 
-        if (!Originals.ContainsKey(sid)) Originals[sid] = entry.ccea;
-        entry.ccea = text;
+        if (!Originals.ContainsKey(sid)) Originals[sid] = entry.cenc;
+        entry.cenc = text;
     }
 
     private static SessionData SessionDataNow()
     {
-        var session = dcy.me;
+        var session = GameSession.me;
         if (session == null) return null;
-        _sessionData ??= typeof(dcy).GetProperties(BindingFlags.Instance | BindingFlags.Public)
+        _sessionData ??= typeof(GameSession).GetProperties(BindingFlags.Instance | BindingFlags.Public)
             .FirstOrDefault(p => p.PropertyType == typeof(SessionData));
         return _sessionData?.GetValue(session) as SessionData;
     }

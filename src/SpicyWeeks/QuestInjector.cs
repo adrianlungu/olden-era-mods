@@ -30,7 +30,7 @@ public class QuestInjector : MonoBehaviour
 
     private unsafe void Update()
     {
-        var session = dcy.me;
+        var session = GameSession.me;
         if (session == null)
         {
             _session = IntPtr.Zero;

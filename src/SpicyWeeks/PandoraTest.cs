@@ -131,9 +131,9 @@ internal static class PandoraTest
         var nodes = new List<int>();
         try
         {
-            _data ??= typeof(dcy).GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            _data ??= typeof(GameSession).GetProperties(BindingFlags.Instance | BindingFlags.Public)
                 .FirstOrDefault(p => p.PropertyType == typeof(SessionData));
-            var data = _data?.GetValue(dcy.me) as SessionData;
+            var data = _data?.GetValue(GameSession.me) as SessionData;
             var sides = GameSeed.StartInfo()?.sides;
             if (data?.heroes?.list == null || sides == null) return nodes;
 

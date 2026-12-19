@@ -1,3 +1,6 @@
+global using GameSession = dez;
+global using WeekPicker = egv;
+global using WeekResult = egt;
 using System.Linq;
 using System.Reflection;
 using Hex.QuestScript;

@@ -61,7 +61,7 @@ internal static class Terrain
         Clear();
         try
         {
-            var session = dcy.me;
+            var session = GameSession.me;
             if (session == null) return;
 
             var world = *(IntPtr*)(session.Pointer + SessionToWorld);

@@ -1,5 +1,10 @@
 # Spicy Weeks changelog
 
+## 0.11.1
+
+- Updates invasion scheduling and week announcements for Steam build 27416097. All multiplayer participants should update together.
+- **Testing status:** The plugin builds successfully. In-game verification is pending.
+
 ## 0.11.0
 
 - **Week of the Beasts.** A new special week: stacks appear all over the map, weak at first, and grow stronger every
