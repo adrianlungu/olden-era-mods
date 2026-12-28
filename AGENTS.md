@@ -13,8 +13,13 @@ notes: `.docs/status-1.md` (git-crypt encrypted; readable once the repo is unloc
   - `QuestInjector.cs`: MonoBehaviour that gives script-less sessions a quest manager running our script.
   - `SpawnQuest.cs`: rolls the invasion schedule and builds the quest script (themes, values, tiles).
   - `WeekOverride.cs`: postfix on the astrologer week picker: invasion weeks and `BannedEffects` → Calm, text swap.
-  - `Targets.cs`, `GameSeed.cs`, `Sides.cs`, `MapInfo.cs`: locating game objects without obfuscated names.
-- `lib/`: reference-only assemblies to compile against. Regenerate with `scripts/update-refs.sh` after a game or BepInEx update.
+  - `GameModel.cs`: finds every obfuscated target by shape at startup. Pure reflection, no BepInEx or game references,
+    because `tools/CompatCheck` compiles the same file.
+  - `Game.cs`: the only place that reads or writes obfuscated members, through `GameModel`.
+- `tools/CompatCheck`: checks a game build without starting the game: targets found, members referenced by the DLL still
+  exist, creature and week data unchanged. Run through `scripts/check-update.sh`.
+- `lib/`: reference-only assemblies to compile against. Regenerate with `scripts/update-refs.sh` only when the code needs a
+  game type or member that is not in it, or after a BepInEx upgrade. A game update alone does not need it.
 - `packaging/`: shipped settings file and `INSTALL.txt` (also used as release notes).
 - `scripts/package.sh <version>`: builds the install zip. `.github/workflows/release.yml`: same, on `v*` tags.
 
@@ -28,12 +33,23 @@ notes: `.docs/status-1.md` (git-crypt encrypted; readable once the repo is unloc
 - Use a `[Debug]` config option (e.g. `RevealSpawns`) or temporary `Print` triggers to make behaviour observable.
   Revert test values in the user's config afterwards.
 
+## After a game update
+
+1. Start the game once (BepInEx regenerates `BepInEx/interop`; if that fails with "Collection was modified", relaunch).
+2. `scripts/check-update.sh <released SpicyWeeks.dll>`: is the version players have still fine? `COMPATIBLE` plus a quick
+   look in game (the log line `Injected invasion quest manager`) means no release is needed.
+3. `NOT COMPATIBLE`: each `PROBLEM` line names the target. Fix its description in `GameModel.cs`, then verify it still
+   finds the right thing on older builds too: `git show <commit>:lib/Hex.dll` into a folder, and pass that folder plus
+   the current interop (for dependencies) to CompatCheck.
+The check cannot see behaviour changes behind an unchanged shape; only a game shows those.
+
 ## Rules for touching the game
 
-- **Find targets by shape, not by obfuscated name.** Names like `dly`, `dir`, `ect`, `ecr` change with game
-  patches. Match on signatures and readable types (`Hex.QuestScript.Quests`, `Hex.Session.Data.Data`, `SerializableRandom`).
-  Where code still uses an obfuscated name or raw offset (`dbx.me`, `MapInfo` offsets, `it.btdt.cafu[sid].cafz`),
-  keep it in one place and sanity-check it.
+- **Never write an obfuscated name or raw offset in code.** Names like `dly`, `dir`, `ect`, `ecr` change with every
+  update, and a DLL compiled against them breaks. Describe the target in `GameModel.cs` by signatures and readable types
+  (`Hex.QuestScript.Quests`, `Hex.Session.Data.Data`, `SerializableRandom`), require exactly one match, and use it via `Game.cs`.
+- **Never use game enum constants** (`EAction.SpawnSquad`): they compile to numbers, which shift when the game adds a
+  member. Look them up by name (`SpawnQuest.EnumNamed`, `MakeAction`, `MakeCondition`).
 - **Never Harmony-patch small methods.** IL2CPP folds identical method bodies; patching a trivial method
   (e.g. any `OnStartWeek`) hooks every unrelated method sharing its code and crashes the game at startup.
   Prefer large, unique methods, or a MonoBehaviour that polls state.
@@ -53,7 +69,7 @@ notes: `.docs/status-1.md` (git-crypt encrypted; readable once the repo is unloc
 - `ChangeSquadReactionType [name, reaction]` works on stacks we spawned (SpawnSquad's default is `Common`).
   Joining (`fcq.bkdw`): Docile always joins, Aggressive never; otherwise the hero needs diplomacy and enough points
   versus `squadUnitsPoints[tier] * amount * reactionTypeModifiers[reaction]` (DB/diplomacy_info.json), plus a free slot.
-- Lobby settings (seed, `NeutralsDifficulty`, ...) are on `StartInfo.settings` (`GameSeed.cs`); saves are gzip JSON
+- Lobby settings (seed, `NeutralsDifficulty`, ...) are on `StartInfo.settings` (`Game.StartInfo()`); saves are gzip JSON
   (`.saveskirmish`) and show the same values, handy for checking what the game actually did.
 
 ## Reverse-engineering tools
@@ -61,7 +77,7 @@ notes: `.docs/status-1.md` (git-crypt encrypted; readable once the repo is unloc
 - `ilspycmd -p -o <out> -r BepInEx/interop -r BepInEx/core -r dotnet BepInEx/interop/Hex.dll`: wrapper signatures.
 - Cpp2IL (2022.1 pre-release, macOS needs `codesign --force -s - Cpp2IL`) with `--output-as isil`: method bodies with
   resolved call names. Use it to read what a method actually does before hooking it. `--output-as diffable-cs`
-  gives field offsets, needed to read ISIL `[reg+0x..]` accesses and raw-pointer reads like `Terrain.cs`.
+  gives field offsets, needed to read ISIL `[reg+0x..]` accesses.
 
 ## Releases
 
@@ -69,9 +85,9 @@ notes: `.docs/status-1.md` (git-crypt encrypted; readable once the repo is unloc
    `packaging/olden-era-mods.spicy-weeks.cfg` if settings changed (add new settings there too; it ships to players).
    Mark new features and settings in the README with the version that introduces them, e.g. `*(v0.9.0+)*`,
    since the README on `main` can be ahead of the latest release.
-2. Release notes start with the game build the mod was built for, read from `lib/README.txt` (written by
-   `scripts/update-refs.sh` from Steam's app manifest). Rerun that script whenever the game updates, so the notes name the
-   right build; the workflow fails if the line is missing. Check the mod in game on that exact build before tagging.
+2. Release notes start with the game build the mod was checked with, read from `packaging/checked-build.txt` (written by
+   `scripts/check-update.sh` when it passes). Run it before releasing; the workflow fails if the line is missing. Check
+   the mod in game on that exact build before tagging.
 3. Add a `## X.Y.Z` section to `src/SpicyWeeks/CHANGELOG.md`, written for players (what changed in game, new
    settings). The release notes are that section plus `packaging/INSTALL.txt` (`scripts/release-notes.sh`); the
    workflow fails if the section is missing.

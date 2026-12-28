@@ -27,8 +27,9 @@ Simplest: everyone installs the same zips and nobody edits the settings.
 **Uninstall:** delete `winhttp.dll` from the game folder to turn all mods off. To remove everything,
 also delete the `BepInEx` and `dotnet` folders.
 
-**After a game update:** a game patch can break a mod. If it does, the game still runs normally,
-just without that mod's features, until a new version of the mod is released.
+**After a game update:** the first start takes a few extra minutes again. Mods are made to keep working after most
+updates *(Spicy Weeks v0.12.0+)*. If one does break, the game still runs normally, just without the affected features,
+and `BepInEx/LogOutput.log` says what is off.
 
 **Mac (Wine, CrossOver, Whisky):** the mods work under Wine with two extra settings in the Wine bottle.
 See *MAC* in [`packaging/INSTALL.txt`](packaging/INSTALL.txt).
@@ -109,6 +110,8 @@ Each mod is a BepInEx 6 (IL2CPP) plugin under `src/` (Spicy Weeks: `src/SpicyWee
 
 - **Build:** `dotnet build src/SpicyWeeks -c Release`. It compiles against the reference assemblies
   in `lib/`, and copies the plugin into your local game if one is found.
-- **After a game update:** run `scripts/update-refs.sh` to regenerate `lib/`, then rebuild.
+- **After a game update:** start the game once, then run `scripts/check-update.sh`. It tells you, without playing,
+  whether the mod still works on the new build. `lib/` only needs regenerating (`scripts/update-refs.sh`) when the
+  code starts using game types that aren't in it yet.
 - **Release:** add the version's section to [`src/SpicyWeeks/CHANGELOG.md`](src/SpicyWeeks/CHANGELOG.md), then push a tag like `v0.9.0`. GitHub Actions builds the install zip and publishes the release.
 - **Local zip:** `scripts/package.sh 0.9.0` writes `dist/SpicyWeeks-0.9.0.zip`.

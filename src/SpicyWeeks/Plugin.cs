@@ -14,7 +14,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "olden-era-mods.spicy-weeks";
     public const string Name = "Spicy Weeks";
-    public const string Version = "0.11.1";
+    public const string Version = "0.12.0";
 
     internal static ManualLogSource L;
 
@@ -99,6 +99,8 @@ public class Plugin : BasePlugin
             "Experiment: on day 2, place two Pandora's boxes next to each human hero's starting tile, one plain and " +
             "one trapped (opening it spawns an aggressive stack), and log every box interaction (for testing).");
 
+        Game.Locate();
+
         // Patch each class on its own: a hook broken by a game patch logs a warning and the rest still loads.
         var harmony = new Harmony(Guid);
         foreach (var type in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
@@ -107,7 +109,7 @@ public class Plugin : BasePlugin
             try { harmony.CreateClassProcessor(type).Patch(); }
             catch (Exception e) { L.LogWarning($"Could not hook {type.Name}, that feature is off: {e.InnerException?.Message ?? e.Message}"); }
         }
-        AddComponent<QuestInjector>();
+        if (Game.Model.CanInvade) AddComponent<QuestInjector>();
         L.LogInfo($"{Name} {Version} loaded, {harmony.GetPatchedMethods().Count()} methods patched");
     }
 }

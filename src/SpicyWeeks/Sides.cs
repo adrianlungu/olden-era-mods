@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using StartSide = Hex.Session.StartSide;
 
 namespace SpicyWeeks;
 
@@ -13,17 +12,18 @@ internal static class Sides
     {
         var humans = new List<int>();
         var bots = new List<int>();
-        var sides = GameSeed.StartInfo()?.sides;
+        var sides = Game.StartInfo()?.sides;
         if (sides == null) return (humans.ToArray(), bots.ToArray());
 
         for (var i = 0; i < sides.Length; i++)
         {
-            switch (sides[i]?.eType)
+            // By name: enum numbers can shift when the game adds a member.
+            switch (sides[i]?.eType.ToString())
             {
-                case StartSide.EType.Player:
+                case "Player":
                     humans.Add(i);
                     break;
-                case StartSide.EType.Bot or StartSide.EType.BotAkaPlayer when bots.Count == 0:
+                case "Bot" or "BotAkaPlayer" when bots.Count == 0:
                     bots.Add(i);
                     break;
             }

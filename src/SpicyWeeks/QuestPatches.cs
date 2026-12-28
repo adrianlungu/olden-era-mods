@@ -7,12 +7,9 @@ namespace SpicyWeeks;
 [HarmonyPatch]
 internal static class QuestManagerInitPatch
 {
-    static MethodBase TargetMethod()
-    {
-        var m = Targets.QuestManagerInit();
-        Plugin.L.LogInfo($"Quest manager init found: {m.DeclaringType?.FullName}.{m.Name}");
-        return m;
-    }
+    static bool Prepare() => Game.Model.QuestInit != null;
+
+    static MethodBase TargetMethod() => Game.Model.QuestInit;
 
     static void Prefix(Quests __0)
     {

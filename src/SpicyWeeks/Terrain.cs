@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using BepInEx;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 
 namespace SpicyWeeks;
 
@@ -12,30 +13,14 @@ namespace SpicyWeeks;
 /// stacks never land in pockets walled in by mountains or cliffs. The game's SpawnSquad only avoids water and
 /// occupied tiles, not unreachable ones.
 ///
-/// Read from the map the game itself uses (session +104 → world, +80 → Map):
-///   Map +24 → MapData: levelsMap (+80, sbyte), climbsMap (+88), waterMap (+104), one entry per tile;
-///   Map +104 → occupancy table: +24 byte per tile, non-zero = blocked by an object (mountains, trees,
-///   buildings, ...); the game's SpawnSquad neighbour search rejects these tiles (byk.pqm).
+/// Read from the map the game itself uses: MapData has levelsMap, climbsMap and waterMap, one entry per tile, and
+/// the occupancy table a counter per tile, non-zero = blocked by an object (mountains, trees, buildings, ...); the
+/// game's SpawnSquad neighbour search rejects those tiles.
 /// Captured once on the first frame the map exists, before anyone can move, so every multiplayer client
-/// sees the same terrain. Offsets come from the IL2CPP disassembly; array sizes are sanity-checked and any
-/// mismatch falls back to unfiltered random tiles.
+/// sees the same terrain. Array sizes are sanity-checked and any mismatch falls back to unfiltered random tiles.
 /// </summary>
 internal static class Terrain
 {
-    private const int SessionToWorld = 104;
-    private const int WorldToMap = 80;
-    private const int MapToData = 24;
-    private const int MapToOccupancy = 104;
-    private const int DataLevels = 80;
-    private const int DataClimbs = 88;
-    private const int DataWater = 104;
-    private const int OccupancyBlocked = 24;
-    private const int OccupancyOther = 32;
-
-    // Il2Cpp array layout: max_length at +24, elements from +32.
-    private const int ArrayLength = 24;
-    private const int ArrayData = 32;
-
     private const int Margin = 2;
 
     private static byte[] _water, _blocked, _other, _climbs;
@@ -56,27 +41,20 @@ internal static class Terrain
     }
 
     /// <summary>Snapshot the terrain and compute spawnable tiles. Call once, as soon as the map exists.</summary>
-    public static unsafe void Capture(int width, int height)
+    public static void Capture(int width, int height)
     {
         Clear();
         try
         {
-            var session = GameSession.me;
-            if (session == null) return;
-
-            var world = *(IntPtr*)(session.Pointer + SessionToWorld);
-            var map = world == IntPtr.Zero ? IntPtr.Zero : *(IntPtr*)(world + WorldToMap);
-            if (map == IntPtr.Zero) return;
-            var data = *(IntPtr*)(map + MapToData);
-            var occupancy = *(IntPtr*)(map + MapToOccupancy);
-            if (data == IntPtr.Zero || occupancy == IntPtr.Zero) return;
+            if (!Game.Model.CanReadTerrain || Game.Map() is not { } map || Game.MapData() is not { } data) return;
 
             var area = width * height;
-            _water = ReadBytes(*(IntPtr*)(data + DataWater), area);
-            _levels = ReadBytes(*(IntPtr*)(data + DataLevels), area)?.Select(b => (sbyte)b).ToArray();
-            _climbs = ReadBytes(*(IntPtr*)(data + DataClimbs), area);
-            _blocked = ReadBytes(*(IntPtr*)(occupancy + OccupancyBlocked), area);
-            _other = ReadBytes(*(IntPtr*)(occupancy + OccupancyOther), area);
+            var occupancy = Game.Occupancy(map);
+            _water = Read(data.waterMap, area);
+            _levels = Read(data.levelsMap, area);
+            _climbs = Read(data.climbsMap, area);
+            _blocked = Read(occupancy.Blocked, area);
+            _other = Read(occupancy.Other, area);
             if (_water == null || _blocked == null)
             {
                 Plugin.L.LogWarning("Map terrain layout not recognised; invasion stacks use unfiltered random tiles");
@@ -98,13 +76,11 @@ internal static class Terrain
         }
     }
 
-    private static unsafe byte[] ReadBytes(IntPtr array, int expected)
+    private static T[] Read<T>(Il2CppStructArray<T> array, int expected) where T : unmanaged
     {
-        if (array == IntPtr.Zero) return null;
-        var length = *(long*)(array + ArrayLength);
-        if (length != expected) return null;
-        var result = new byte[expected];
-        new ReadOnlySpan<byte>((void*)(array + ArrayData), expected).CopyTo(result);
+        if (array == null || array.Length != expected) return null;
+        var result = new T[expected];
+        for (var i = 0; i < expected; i++) result[i] = array[i];
         return result;
     }
 

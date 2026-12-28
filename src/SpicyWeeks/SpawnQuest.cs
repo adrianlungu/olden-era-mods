@@ -63,7 +63,7 @@ internal static class SpawnQuest
             name = "",
             desc = "",
             sharing = "Shared",
-            eSharing = ESharing.Shared,
+            eSharing = EnumNamed<ESharing>("Shared"),
             subQuests = new Il2CppReferenceArray<SubQuest>(new[] { subQuest }.Concat(growth).ToArray()),
             subQuestGroups = new Il2CppReferenceArray<SubQuestGroup>(0),
         };
@@ -146,7 +146,7 @@ internal static class SpawnQuest
             if (wave.Retarget)
             {
                 foreach (var name in named)
-                    actions.Add(MakeAction(EAction.ChangeSquadReactionType, "ChangeSquadReactionType", name, wave.Reaction));
+                    actions.Add(MakeAction("ChangeSquadReactionType", name, wave.Reaction));
             }
 
             for (var i = 0; i < wave.SquadIds.Length; i++)
@@ -158,11 +158,11 @@ internal static class SpawnQuest
                 spawns.Add(tile);
                 var name = $"spicy_weeks_w{gameWeek}_d{wave.Day}_{i}";
                 named.Add(name);
-                actions.Add(MakeAction(EAction.SpawnSquad, "SpawnSquad",
+                actions.Add(MakeAction("SpawnSquad",
                     wave.SquadIds[i], tile.ToString(), wave.Value.ToString(), "true", name));
-                actions.Add(MakeAction(EAction.ChangeSquadReactionType, "ChangeSquadReactionType", name, wave.Reaction));
+                actions.Add(MakeAction("ChangeSquadReactionType", name, wave.Reaction));
                 if (s.Reveal)
-                    actions.Add(MakeAction(EAction.RevealFogOfWar, "RevealFogOfWar", tile.ToString(), RevealRadius.ToString()));
+                    actions.Add(MakeAction("RevealFogOfWar", tile.ToString(), RevealRadius.ToString()));
             }
 
             if (wave.Growing)
@@ -170,10 +170,10 @@ internal static class SpawnQuest
                 var growSid = $"spicy_weeks_grow_w{gameWeek}_d{wave.Day}";
                 var stacks = named.Skip(named.Count - wave.SquadIds.Length).ToArray();
                 growth.Add(GrowthSubQuest(growSid, stacks, s.BeastGrowthPercent));
-                actions.Add(MakeAction(EAction.SubQuestActivate, "SubQuestActivate", QuestSid, growSid));
+                actions.Add(MakeAction("SubQuestActivate", QuestSid, growSid));
             }
 
-            actions.Add(MakeAction(EAction.Print, "Print",
+            actions.Add(MakeAction("Print",
                 $"[SpicyWeeks] week {gameWeek} day {wave.Day}: {invasion.WeekName}, {wave.Label}! {wave.SquadIds.Length} {wave.Reaction} stacks of {string.Join(",", wave.SquadIds.Distinct())}, value {wave.Value}"));
 
             yield return new Trigger
@@ -181,19 +181,12 @@ internal static class SpawnQuest
                 comment = $"SpicyWeeks week {gameWeek} day {wave.Day}",
                 repeat = false,
                 conditionsLogic = "And",
-                eConditionsLogic = EConditionsLogic.And,
+                eConditionsLogic = EnumNamed<EConditionsLogic>("And"),
                 conditions = new Il2CppReferenceArray<Condition>(new[]
                 {
                     // AnyStartTurn [month, week of month, day of week]; months have 4 weeks.
-                    new Condition
-                    {
-                        c = "AnyStartTurn", condition = ECondition.AnyStartTurn,
-                        p = new Il2CppStringArray(new[]
-                        {
-                            (invasion.AbsoluteWeek / 4 + 1).ToString(), (invasion.AbsoluteWeek % 4 + 1).ToString(),
-                            wave.Day.ToString(),
-                        }),
-                    },
+                    MakeCondition("AnyStartTurn", (invasion.AbsoluteWeek / 4 + 1).ToString(),
+                        (invasion.AbsoluteWeek % 4 + 1).ToString(), wave.Day.ToString()),
                 }),
                 actions = new Il2CppReferenceArray<Action>(actions.ToArray()),
             };
@@ -208,22 +201,18 @@ internal static class SpawnQuest
     private static SubQuest GrowthSubQuest(string sid, string[] stacks, int percent)
     {
         var step = (percent / 100.0).ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
-        var actions = stacks.Select(n => MakeAction(EAction.IncreaseStrengthSquad, "IncreaseStrengthSquad", n, step))
-            .Append(MakeAction(EAction.Print, "Print", $"[SpicyWeeks] {sid}: beasts grow by {step}"))
+        var actions = stacks.Select(n => MakeAction("IncreaseStrengthSquad", n, step))
+            .Append(MakeAction("Print", $"[SpicyWeeks] {sid}: beasts grow by {step}"))
             .ToArray();
         var triggers = Enumerable.Range(1, 7).Select(day => new Trigger
         {
             comment = $"SpicyWeeks {sid} day {day}",
             repeat = true,
             conditionsLogic = "And",
-            eConditionsLogic = EConditionsLogic.And,
+            eConditionsLogic = EnumNamed<EConditionsLogic>("And"),
             conditions = new Il2CppReferenceArray<Condition>(new[]
             {
-                new Condition
-                {
-                    c = "AnyStartTurn", condition = ECondition.AnyStartTurn,
-                    p = new Il2CppStringArray(new[] { "-1", "-1", day.ToString() }),
-                },
+                MakeCondition("AnyStartTurn", "-1", "-1", day.ToString()),
             }),
             actions = new Il2CppReferenceArray<Action>(actions),
         }).ToArray();
@@ -235,6 +224,13 @@ internal static class SpawnQuest
         };
     }
 
-    internal static Action MakeAction(EAction kind, string name, params string[] p) =>
-        new() { a = name, action = kind, p = new Il2CppStringArray(p) };
+    internal static Action MakeAction(string name, params string[] p) =>
+        new() { a = name, action = EnumNamed<EAction>(name), p = new Il2CppStringArray(p) };
+
+    internal static Condition MakeCondition(string name, params string[] p) =>
+        new() { c = name, condition = EnumNamed<ECondition>(name), p = new Il2CppStringArray(p) };
+
+    // Enum members are looked up by name in the running game: a constant would be compiled in as a number, and
+    // those shift when the game adds a member (EAction did in October 2026), silently running the wrong action.
+    internal static T EnumNamed<T>(string name) where T : struct, Enum => Enum.Parse<T>(name);
 }

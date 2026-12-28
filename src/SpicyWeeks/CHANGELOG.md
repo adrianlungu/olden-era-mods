@@ -1,5 +1,15 @@
 # Spicy Weeks changelog
 
+## 0.12.0
+
+- **Works with the game's December 28 update.** On that update, 0.11.1 loads but no invasions happen and banned
+  effects can still show up.
+- **Made to survive game updates.** The mod now recognises the parts of the game it needs each time the game starts,
+  instead of relying on names that change with every update. Most updates should no longer need a new version.
+- **Clearer when something does break.** If an update changes too much, only the affected feature turns off, and
+  `BepInEx/LogOutput.log` says which one, instead of filling up with errors.
+- No gameplay or settings changes. Everyone in a multiplayer game needs 0.12.0.
+
 ## 0.11.1
 
 - Updates invasion scheduling and week announcements for Steam build 27416097. All multiplayer participants should update together.

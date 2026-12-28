@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Checks a game build against the mod without starting the game. Shares the mod's target finder and creature list. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Whatever SDK is installed: this only ever runs on the machine that builds it. -->
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <UseAppHost>false</UseAppHost>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../src/SpicyWeeks/GameModel.cs" />
+    <Compile Include="../../src/SpicyWeeks/Creatures.cs" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="8.0.1" />
+  </ItemGroup>
+
+</Project>

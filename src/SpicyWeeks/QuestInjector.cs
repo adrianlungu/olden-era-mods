@@ -1,9 +1,5 @@
 using System;
 using System.Linq;
-using System.Reflection;
-using Il2CppInterop.Runtime;
-using Il2CppInterop.Runtime.InteropTypes;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
 namespace SpicyWeeks;
@@ -17,10 +13,7 @@ namespace SpicyWeeks;
 /// </summary>
 public class QuestInjector : MonoBehaviour
 {
-    private const int SessionQuestManager = 160;
     private const int SettleFrames = 120;
-
-    private static MethodInfo _factory;
 
     private IntPtr _session;
     private int _readyFrames;
@@ -28,9 +21,23 @@ public class QuestInjector : MonoBehaviour
 
     public QuestInjector(IntPtr ptr) : base(ptr) { }
 
-    private unsafe void Update()
+    private void Update()
     {
-        var session = GameSession.me;
+        try
+        {
+            Tick();
+        }
+        catch (Exception e)
+        {
+            // Once: an error here would otherwise repeat every frame and flood the log.
+            enabled = false;
+            Plugin.L.LogError($"Invasions are off until the game restarts: {e}");
+        }
+    }
+
+    private void Tick()
+    {
+        var session = Game.Session();
         if (session == null)
         {
             _session = IntPtr.Zero;
@@ -49,15 +56,14 @@ public class QuestInjector : MonoBehaviour
 
         if (_handled || !Plugin.SpawnEnabled.Value) return;
 
-        var slot = (IntPtr*)(_session + SessionQuestManager);
-        if (*slot != IntPtr.Zero)
+        if (Game.HasQuestManager(session))
         {
             _handled = true;
             Plugin.L.LogInfo("Session already has a quest manager (map script); not injecting");
             return;
         }
 
-        if (!MapInfo.TryGetSize(out var width, out var height)) return;
+        if (!Game.TryGetMapSize(out var width, out var height)) return;
         // Snapshot the terrain on the first frame the map exists, before anyone can move, so every
         // multiplayer client picks the same spawn tiles.
         if (_readyFrames == 0) Terrain.Capture(width, height);
@@ -84,19 +90,14 @@ public class QuestInjector : MonoBehaviour
 
             var script = SpawnQuest.Build(width, height, seed, settings);
             var (humans, firstBot) = Sides.FromStartInfo();
-            _factory ??= Targets.QuestManagerFactory();
-            var manager = (Il2CppObjectBase)_factory.Invoke(null, new object[]
-            {
-                script, new Il2CppStructArray<int>(humans), new Il2CppStructArray<int>(firstBot), null,
-            });
-
+            var manager = Game.CreateQuestManager(script, humans, firstBot);
             if (manager == null)
             {
                 Plugin.L.LogWarning("Quest manager factory returned null; weekly spawns disabled for this game");
                 return;
             }
 
-            IL2CPP.il2cpp_gc_wbarrier_set_field(_session, (IntPtr)slot, manager.Pointer);
+            Game.SetQuestManager(session, manager);
             Plugin.L.LogInfo($"Injected invasion quest manager into script-less map {width}x{height}, seed {seed}, neutral difficulty {difficulty} (stack value {stackValue}), humans [{string.Join(",", humans)}], bot [{string.Join(",", firstBot)}], " +
                                 $"invasion weeks [{string.Join(",", InvasionSchedule.AbsoluteWeeks.Select(w => (w + 1) + (InvasionSchedule.For(w).Spicy ? "*" : "")))}] (* = Spicy Week)");
         }

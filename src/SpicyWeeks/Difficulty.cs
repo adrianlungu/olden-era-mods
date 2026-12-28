@@ -14,7 +14,7 @@ internal static class Difficulty
     /// <summary>Multiplier for invasion stack strength; 1 (hard) when the setting can't be read.</summary>
     public static double NeutralPower(out string name)
     {
-        var index = GameSeed.StartInfo()?.settings?.NeutralsDifficulty ?? -1;
+        var index = Game.StartInfo()?.settings?.NeutralsDifficulty ?? -1;
         if (index < 0 || index >= Squad.Length)
         {
             name = $"unknown ({index})";

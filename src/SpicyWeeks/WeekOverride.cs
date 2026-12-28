@@ -1,13 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using HarmonyLib;
-using Il2CppInterop.Common.Attributes;
-using Hex;
-using Hex.QuestScript;
-using SessionData = Hex.Session.Data.Data;
-using LocTable = Il2CppSystem.Collections.Generic.Dictionary<string, cbh>;
+using Il2CppInterop.Runtime.InteropTypes;
+using Week = Hex.Session.Data.Week;
 
 namespace SpicyWeeks;
 
@@ -26,46 +22,21 @@ internal static class WeekOverride
         ("astrologist_month_10", "astrologist_month_10_name", "astrologist_month_10_desc"),
     };
 
-    private static LocTable _loc;
     private static readonly Dictionary<string, string> Originals = new();
-    private static PropertyInfo _sessionData;
 
-    private static MethodInfo _lookup;
+    static bool Prepare() => Game.Model.CanOverrideWeeks;
 
-    // The picker: WeekResult X(SerializableRandom) on the week-picker class. The obfuscator adds decoy copies that
-    // nothing calls; the interop's CallerCount tells the real one apart (falls back to every copy).
-    static IEnumerable<MethodBase> TargetMethods() => Called(PickerMethods(typeof(SerializableRandom)));
+    static IEnumerable<MethodBase> TargetMethods() => Game.Model.WeekPickers;
 
-    private static IEnumerable<MethodInfo> PickerMethods(Type parameter) =>
-        typeof(WeekPicker).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
-            .Where(m => m.ReturnType == typeof(WeekResult)
-                        && m.GetParameters() is { Length: 1 } p
-                        && p[0].ParameterType == parameter);
-
-    private static List<MethodInfo> Called(IEnumerable<MethodInfo> methods)
-    {
-        var all = methods.ToList();
-        var called = all.Where(m => Callers(m) > 0).ToList();
-        return called.Count > 0 ? called : all;
-    }
-
-    private static int Callers(MethodInfo m) => m.GetCustomAttribute<CallerCountAttribute>()?.Count ?? 0;
-
-    // The picker's sid lookup: WeekResult X(string), the most-called copy.
-    private static WeekResult Lookup(WeekPicker picker, string sid)
-    {
-        _lookup ??= PickerMethods(typeof(string)).OrderByDescending(Callers).FirstOrDefault();
-        return _lookup?.Invoke(picker, new object[] { sid }) as WeekResult;
-    }
-
-    static void Postfix(WeekPicker __instance, ref WeekResult __result)
+    // The picker and its result are obfuscated classes, so they are typed by their common base here.
+    static void Postfix(Il2CppObjectBase __instance, ref Il2CppObjectBase __result)
     {
         try
         {
             RestoreText();
 
-            var data = SessionDataNow();
-            var invasion = Plugin.OverrideWeekEffect.Value && data != null
+            var data = Game.SessionData();
+            var invasion = Plugin.OverrideWeekEffect.Value && Game.Model.CanAnnounce && data != null
                 ? InvasionSchedule.For(InvasionSchedule.AbsoluteWeek(data.month, data.week))
                 : null;
 
@@ -79,7 +50,7 @@ internal static class WeekOverride
             }
 
             // Banned effects apply on every map, scripted or random.
-            var rolled = __result?.cnab?.sid;
+            var rolled = __result == null ? null : (Game.Model.ResultWeek.GetValue(__result) as Week)?.sid;
             if (rolled == null || !Plugin.BannedEffectSids().Contains(rolled)) return;
             if (ReplaceWithCalm(__instance, ref __result, out var quiet))
                 Plugin.L.LogInfo($"Banned effect {rolled} rolled; replaced with {quiet.Sid}");
@@ -91,12 +62,11 @@ internal static class WeekOverride
     }
 
     // Week of Calm from the week picker, Month of Calm from the month picker.
-    private static bool ReplaceWithCalm(WeekPicker picker, ref WeekResult result, out (string Sid, string Name, string Desc) calm)
+    private static bool ReplaceWithCalm(Il2CppObjectBase picker, ref Il2CppObjectBase result, out (string Sid, string Name, string Desc) calm)
     {
         foreach (var candidate in Calm)
         {
-            var replacement = Lookup(picker, candidate.Sid);
-            if (replacement == null) continue;
+            if (Game.Model.WeekLookup.Invoke(picker, new object[] { candidate.Sid }) is not Il2CppObjectBase replacement) continue;
             result = replacement;
             calm = candidate;
             return true;
@@ -109,33 +79,31 @@ internal static class WeekOverride
 
     public static void RestoreText()
     {
-        if (_loc == null) return;
         foreach (var (sid, text) in Originals)
-            if (_loc.TryGetValue(sid, out var entry)) entry.cenc = text;
+            if (TextEntry(sid) is { } entry) Game.Model.EntryText.SetValue(entry, text);
         Originals.Clear();
     }
 
-    // Localized text lives in the text provider's sid → entry table (iw.bxcy.cems); the shown string is
-    // the entry's second field (the one the provider's lookup returns).
     private static void SetText(string sid, string text)
     {
-        _loc ??= iw.bxcy?.cems;
-        if (_loc == null || !_loc.TryGetValue(sid, out var entry))
+        if (TextEntry(sid) is not { } entry)
         {
             Plugin.L.LogWarning($"Localization entry {sid} not found; invasion week keeps Calm's text");
             return;
         }
 
-        if (!Originals.ContainsKey(sid)) Originals[sid] = entry.cenc;
-        entry.cenc = text;
+        if (!Originals.ContainsKey(sid)) Originals[sid] = Game.Model.EntryText.GetValue(entry) as string;
+        Game.Model.EntryText.SetValue(entry, text);
     }
 
-    private static SessionData SessionDataNow()
+    // Localized text lives in the text provider's sid → entry dictionary.
+    private static object TextEntry(string sid)
     {
-        var session = GameSession.me;
-        if (session == null) return null;
-        _sessionData ??= typeof(GameSession).GetProperties(BindingFlags.Instance | BindingFlags.Public)
-            .FirstOrDefault(p => p.PropertyType == typeof(SessionData));
-        return _sessionData?.GetValue(session) as SessionData;
+        var provider = Game.Model.TextProvider?.GetValue(null);
+        var table = provider == null ? null : Game.Model.TextTable.GetValue(provider);
+        if (table == null) return null;
+        var type = table.GetType();
+        var key = new object[] { sid };
+        return type.GetMethod("ContainsKey")!.Invoke(table, key) is true ? type.GetMethod("get_Item")!.Invoke(table, key) : null;
     }
 }

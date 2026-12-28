@@ -1,13 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using Hex;
 using Hex.QuestScript;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Action = Hex.QuestScript.Action;
-using SessionData = Hex.Session.Data.Data;
-using StartSide = Hex.Session.StartSide;
 
 namespace SpicyWeeks;
 
@@ -46,22 +43,22 @@ internal static class PandoraTest
 
             var plainSid = $"spicy_weeks_box_plain_{i}";
             var trapSid = $"spicy_weeks_box_trap_{i}";
-            spawnActions.Add(SpawnQuest.MakeAction(EAction.SpawnObject, "SpawnObject", Box, plain.ToString(), "false", plainSid));
-            spawnActions.Add(SpawnQuest.MakeAction(EAction.SpawnObject, "SpawnObject", Box, trap.ToString(), "false", trapSid));
+            spawnActions.Add(SpawnQuest.MakeAction("SpawnObject", Box, plain.ToString(), "false", plainSid));
+            spawnActions.Add(SpawnQuest.MakeAction("SpawnObject", Box, trap.ToString(), "false", trapSid));
             spawnActions.Add(Print($"placed {plainSid} at {plain} and {trapSid} at {trap} (ambush tile {ambush}) next to hero tile {hero}"));
 
             foreach (var sid in new[] { plainSid, trapSid })
             {
-                yield return On(ECondition.ObjectInteractionBefore, "ObjectInteractionBefore", sid, Print($"{sid}: interaction BEFORE"));
-                yield return On(ECondition.ObjectInteractionAfter, "ObjectInteractionAfter", sid, Print($"{sid}: interaction AFTER"));
+                yield return On("ObjectInteractionBefore", sid, Print($"{sid}: interaction BEFORE"));
+                yield return On("ObjectInteractionAfter", sid, Print($"{sid}: interaction AFTER"));
             }
 
             var creature = Ambusher(s);
             var squad = $"spicy_weeks_box_ambush_{i}";
-            yield return On(ECondition.ObjectInteractionBefore, "ObjectInteractionBefore", trapSid,
-                SpawnQuest.MakeAction(EAction.SpawnSquad, "SpawnSquad", creature, ambush.ToString(),
+            yield return On("ObjectInteractionBefore", trapSid,
+                SpawnQuest.MakeAction("SpawnSquad", creature, ambush.ToString(),
                     (s.BaseValue * TrapValueMultiplier).ToString(), "true", squad),
-                SpawnQuest.MakeAction(EAction.ChangeSquadReactionType, "ChangeSquadReactionType", squad, "Aggressive"),
+                SpawnQuest.MakeAction("ChangeSquadReactionType", squad, "Aggressive"),
                 Print($"{trapSid}: TRAP sprung, {creature} at {ambush}"));
             i++;
         }
@@ -72,30 +69,30 @@ internal static class PandoraTest
             comment = "SpicyWeeks PandoraTest spawn",
             repeat = false,
             conditionsLogic = "And",
-            eConditionsLogic = EConditionsLogic.And,
+            eConditionsLogic = SpawnQuest.EnumNamed<EConditionsLogic>("And"),
             conditions = new Il2CppReferenceArray<Condition>(new[]
             {
-                new Condition { c = "AnyStartTurn", condition = ECondition.AnyStartTurn, p = new Il2CppStringArray(new[] { "1", "1", "2" }) },
+                SpawnQuest.MakeCondition("AnyStartTurn", "1", "1", "2"),
             }),
             actions = new Il2CppReferenceArray<Action>(spawnActions.ToArray()),
         };
     }
 
-    private static Trigger On(ECondition condition, string name, string sid, params Action[] actions) => new()
+    private static Trigger On(string name, string sid, params Action[] actions) => new()
     {
         comment = $"SpicyWeeks PandoraTest {name} {sid}",
         repeat = false,
         conditionsLogic = "And",
-        eConditionsLogic = EConditionsLogic.And,
+        eConditionsLogic = SpawnQuest.EnumNamed<EConditionsLogic>("And"),
         conditions = new Il2CppReferenceArray<Condition>(new[]
         {
-            new Condition { c = name, condition = condition, p = new Il2CppStringArray(new[] { sid }) },
+            SpawnQuest.MakeCondition(name, sid),
         }),
         actions = new Il2CppReferenceArray<Action>(actions),
     };
 
     private static Action Print(string text) =>
-        SpawnQuest.MakeAction(EAction.Print, "Print", $"[SpicyWeeks] PandoraTest {text}");
+        SpawnQuest.MakeAction("Print", $"[SpicyWeeks] PandoraTest {text}");
 
     private static string Ambusher(SpawnSettings s)
     {
@@ -124,23 +121,19 @@ internal static class PandoraTest
         return -1;
     }
 
-    private static PropertyInfo _data;
-
     private static List<int> HumanHeroNodes()
     {
         var nodes = new List<int>();
         try
         {
-            _data ??= typeof(GameSession).GetProperties(BindingFlags.Instance | BindingFlags.Public)
-                .FirstOrDefault(p => p.PropertyType == typeof(SessionData));
-            var data = _data?.GetValue(GameSession.me) as SessionData;
-            var sides = GameSeed.StartInfo()?.sides;
+            var data = Game.SessionData();
+            var sides = Game.StartInfo()?.sides;
             if (data?.heroes?.list == null || sides == null) return nodes;
 
             foreach (var hero in data.heroes.list)
             {
                 if (hero == null || hero.sideId < 0 || hero.sideId >= sides.Length) continue;
-                if (sides[hero.sideId]?.eType == StartSide.EType.Player) nodes.Add(hero.node);
+                if (sides[hero.sideId]?.eType.ToString() == "Player") nodes.Add(hero.node);
             }
         }
         catch (Exception e)

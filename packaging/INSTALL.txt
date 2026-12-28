@@ -48,8 +48,9 @@ Delete the BepInEx and dotnet folders to remove everything.
 
 GAME UPDATES
 ------------
-A game patch may break the mod. If it does, BepInEx logs a warning
-(BepInEx/LogOutput.log) and the game runs without invasions until a new version is out.
+The first start after a game update takes a few extra minutes again. The mod is made
+to keep working after most updates. If one breaks it, the game still runs, without the
+affected features, and BepInEx/LogOutput.log says what is off.
 
 MAC (CrossOver / Whisky / other Wine wrappers)
 ----------------------------------------------
