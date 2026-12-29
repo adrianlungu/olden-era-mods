@@ -1,0 +1,68 @@
+# Spicy Weeks
+
+[Install](../README.md#installing-a-mod) · [Changelog](../src/SpicyWeeks/CHANGELOG.md)
+
+Brings back the Heroes 3 feeling of *"Month of the Peasant"*, and lets you get rid of week effects you don't enjoy.
+
+- **Monster invasions.** Now and then the astrologer announces an invasion, and stacks of creatures appear
+  all over the map, growing stronger as the game goes on and matching the neutral difficulty you picked *(v0.9.0+)*. Most invasions are a *Week of the Horde*: every stack is
+  a different creature from any faction, so you can't recruit a whole army of one kind by diplomacy. Now and then
+  it's a Heroes 3-style week of a single creature instead, like *Week of Pestilence: lich dragons!*
+  *(v0.9.0+; v0.8.0 spawns one neutral creature per week)*
+- **Stacks spawn where you can reach them** *(v0.9.0+)*, never in pockets walled in by mountains or cliffs.
+- **Invaders have moods** *(v0.9.0+)*. Each invasion is in a different mood, which changes how willing its stacks are
+  to join you: *Week of the Raging Monsters* rarely joins, *Week of the Travelling Monsters* often does.
+- **Special weeks** *(v0.10.0+)*. Some invasions are something else entirely: *Week of the Swarm* (countless small
+  stacks blocking the roads), *Week of Champions* (a few stacks of fearsome strength), *Week of Mercenaries* (a few
+  stacks that join the first hero to reach them, for free) or *Week of the Rift* (hostile top-tier creatures).
+  *(v0.11.0+)* *Week of the Beasts*: scattered stacks that start weak and grow stronger every day, for the rest of
+  the game. Hunt them early or regret it.
+- **Spicy Week** *(v0.10.0+)*. Now and then, from the second month on, an invasion week turns spicy: something new
+  happens **every day**. A swarm of small stacks one day, a few huge champions the next, free mercenaries that join
+  whoever reaches them first, a rift of top-tier creatures, or a sudden mood swing that turns the week's earlier
+  stacks hostile (or docile). Each day hits harder than the one before. The astrologer only warns you it's coming.
+- **Banned week effects.** Month of Clarity, the one that reveals the whole map, never happens, and neither does
+  Month of Plague, which kills the creatures waiting in your towns *(v0.10.0+)*. You can ban others too.
+- **Works in multiplayer.** Every player sees the same invasions, as long as everyone has the same version and settings.
+
+Invasions happen on random maps (any template) and on hand-made maps without their own script
+(of the maps that come with the game, that's Broken Alliance). Maps with a story or scripted events
+are left alone. Banned effects apply on every map.
+
+## Settings
+
+Open `BepInEx/config/olden-era-mods.spicy-weeks.cfg` in any text editor.
+In multiplayer, everyone needs the same settings file, or the games drift apart and desync.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `Enabled` | `true` | Turns invasions on or off. |
+| `ChancePercent` | `25` | Chance that a week is an invasion week. |
+| `FirstWeek` | `3` | Earliest week an invasion can happen (week 3 starts on day 15). |
+| `MinWeeksBetween` | `2` | Quiet weeks between two invasions. |
+| `TilesPerStack` | `400` | Invasion size: one stack per this many map tiles. Lower means more monsters. |
+| `StackValue` | `4000` | How strong each stack is at the start of the game, at *hard* neutral difficulty. |
+| `WeeklyGrowthPercent` | `12` | How much stronger stacks get each week. |
+| `MatchNeutralDifficulty` *(v0.9.0+)* | `true` | Invaders follow the game's neutral difficulty like the map's own monsters: half as strong on *easy*, twice as strong on *hell*. |
+| `OverrideWeekEffect` | `true` | Invasion weeks replace the normal week effect and announcement. |
+| `Moods` *(v0.9.0+)* | `Aggressive,Negative,Common,Friendly,Peaceful` | Moods an invasion can roll, from least to most willing to join. List a mood twice to make it more likely. |
+| `Factions` *(v0.9.0+)* | `all` | Which creatures invade: `neutral`, `human`, `demon`, `dungeon`, `nature`, `undead`, `unfrozen`, or `all`, comma-separated. Faction creatures include their upgrades. |
+| `SpecialChancePercent` *(v0.10.0+)* | `30` | Chance that an invasion is a special week (Swarm, Champions, Mercenaries, Rift or Beasts). `0` turns them off. |
+| `BeastGrowthPercent` *(v0.11.0+)* | `10` | How much stronger each Week of the Beasts stack gets every day, forever. |
+| `SpicyChancePercent` *(v0.10.0+)* | `25` | Chance that an invasion from the second month on is a Spicy Week (at most one a month). `0` turns it off. |
+| `MixedChancePercent` *(v0.9.0+)* | `75` | Chance that an invasion is a *Week of the Horde*: every stack is a different creature. Set to `0` for the classic one-creature weeks. |
+| `BannedEffects` | `astrologist_month_5,astrologist_month_1` | Week/month effects that never happen, comma-separated. |
+
+Some effects you might want to ban:
+
+| Effect | Name |
+|---|---|
+| `astrologist_month_5` | Month of Clarity: reveals the whole map |
+| `astrologist_month_1` | Month of Plague: kills unowned creatures in towns and dwellings |
+| `astrologist_week_5` | Week of Dusk: covers the map in fog |
+| `astrologist_week_6` | Wednesday Week: the week lasts 3 days |
+| `astrologist_month_8` | Month of Destruction: no building |
+
+## Removing
+
+To remove only Spicy Weeks, delete the `BepInEx/plugins/SpicyWeeks` folder.

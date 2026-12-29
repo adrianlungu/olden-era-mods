@@ -48,7 +48,7 @@ public class LookController : MonoBehaviour
 
     public LookController(IntPtr ptr) : base(ptr) => _scene = new MapScene(_contours);
 
-    // The only list of hotkeys: the keys, the help panel and src/H3raldry/README.md follow it.
+    // The only list of hotkeys: the keys, the help panel and docs/h3raldry.md follow it.
     private sealed record Hotkey(Key Key, bool Shift, string Name, Func<string> State, Action Press)
     {
         public string Keys => (Shift ? "Shift+" : "") + Key;

@@ -5,8 +5,8 @@ Where the project stands: `.docs/progress-1.md`. Read it first, update it with e
 Olden Era Mods: BepInEx 6 (IL2CPP) plugins for Heroes of Might and Magic: Olden Era (Unity 6000.0.66, IL2CPP,
 GUPS-obfuscated), one per folder under `src/`. Current mods: Spicy Weeks (`src/SpicyWeeks`: monster invasion weeks
 on maps without their own script, i.e. random maps and unscripted hand-made maps; banned astrologer effects). Shared tooling (`lib/`, `scripts/`, `packaging/`, CI) serves all mods.
-When adding a mod, add it to the README mod table and give it its own section there.
-Player docs: `README.md`. Detailed reverse-engineering notes: `.docs/plan-1.md`, environment and release
+When adding a mod, give it a few lines in `README.md` (what it is, a link) and its own page in `docs/` (features, settings).
+Player docs: `README.md` (short: what each mod is, installing) and `docs/<mod>.md` (everything else). Install help: `docs/installing.md`. Building: `docs/development.md`. Detailed reverse-engineering notes: `.docs/plan-1.md`, environment and release
 notes: `.docs/status-1.md` (git-crypt encrypted; readable once the repo is unlocked).
 
 ## Layout
@@ -22,14 +22,14 @@ notes: `.docs/status-1.md` (git-crypt encrypted; readable once the repo is unloc
   - `Catalog.cs`: object prefab → kind, from the game's own tags in Core.zip. `MapScene.cs`: changes by kind, and the survey.
     `Contours.cs`: one line per object, explored tiles only. `PictureHook.cs`: pixels and contours, before post-processing.
     `InnerLines.cs`: lines inside objects. `Palette.cs`: limited colours. `Ground.cs`: terrain textures. `Choppy.cs`: stepped animations.
-    `Muted.cs`/`Painter.cs`: simplified textures. `Look.cs`: light and colours. Hotkeys: one list in `LookController.cs`, shown in game with F1; keep `src/H3raldry/README.md` in step.
+    `Muted.cs`/`Painter.cs`: simplified textures. `Look.cs`: light and colours. Hotkeys: one list in `LookController.cs`, shown in game with F1; keep `docs/h3raldry.md` in step (hotkeys and settings).
     All reversible (`Restore`), each part isolated
     (`LookController.Try`). F8 saves before/after screenshots to `BepInEx/h3raldry`: read those.
 - `tools/CompatCheck`: checks a game build without starting the game: targets found, members referenced by the DLL still
   exist, creature and week data unchanged. Run through `scripts/check-update.sh`.
 - `lib/`: reference-only assemblies to compile against. Regenerate with `scripts/update-refs.sh` only when the code needs a
   game type or member that is not in it, or after a BepInEx upgrade. A game update alone does not need it.
-- `packaging/<mod>/`: shipped settings file (optional) and `INSTALL.txt` (also used as release notes). `images/`: README pictures.
+- `packaging/<mod>/`: shipped settings file (optional) and `INSTALL.txt` (also used as release notes). `docs/images/`: pictures for the docs.
 - `scripts/mod.sh`: the list of mods for the scripts. `scripts/package.sh <mod> <version>`: builds the install zip.
   `.github/workflows/release.yml`: same, on `<mod>-v*` tags.
 
@@ -95,8 +95,8 @@ The check cannot see behaviour changes behind an unchanged shape; only a game sh
 
 1. Bump the version in **both** the mod's csproj and `Plugin.Version`; for Spicy Weeks also in the header of
    `packaging/spicy-weeks/olden-era-mods.spicy-weeks.cfg` if settings changed (add new settings there too; it ships to players).
-   Mark new features and settings in the README with the version that introduces them, e.g. `*(v0.9.0+)*`,
-   since the README on `main` can be ahead of the latest release.
+   Mark new features and settings in `docs/<mod>.md` with the version that introduces them, e.g. `*(v0.9.0+)*`,
+   since the docs on `main` can be ahead of the latest release.
 2. Release notes start with the game build the mod was checked with, read from `packaging/checked-build.txt` (written by
    `scripts/check-update.sh` when it passes). Run it before releasing; the workflow fails if the line is missing. Check
    the mod in game on that exact build before tagging.
