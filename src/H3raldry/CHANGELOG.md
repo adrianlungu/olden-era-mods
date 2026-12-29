@@ -13,3 +13,5 @@ First release.
 - **Works in multiplayer:** only you see it, and the others don't need it.
 - **Less work for your computer** while nothing moves on the map: it then draws only as many pictures as there are poses.
 - F1 in the game lists all hotkeys, F9 switches everything on and off.
+- **Testing status:** the look has been played with on the map and in battle. The drawing savings and contours in multiplayer
+  are new in this version and not yet checked in a game. If something looks wrong, F9 brings the original picture back.
