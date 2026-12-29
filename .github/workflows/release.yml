@@ -1,11 +1,17 @@
 name: Release
 
-# Push a tag like v0.7.1 to build the plugin and publish the install zip as a GitHub Release.
-# Run manually (workflow_dispatch) to get the zip as a build artifact without releasing.
+# Push a tag like h3raldry-v0.13.0 or spicy-weeks-v0.12.1 to build that mod and publish its install zip as a GitHub
+# Release. Run manually (workflow_dispatch) to get a mod's zip as a build artifact without releasing.
+# Mod names: scripts/mod.sh.
 on:
   push:
-    tags: ["v*"]
+    tags: ["*-v[0-9]*"]
   workflow_dispatch:
+    inputs:
+      mod:
+        type: choice
+        options: [spicy-weeks, h3raldry]
+        required: true
 
 permissions:
   contents: write
@@ -16,34 +22,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check changelog
-        if: github.ref_type == 'tag'
-        run: scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > /dev/null
+      - name: Which mod and version
+        id: mod
+        env:
+          PICKED: ${{ inputs.mod }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            mod="${GITHUB_REF_NAME%%-v[0-9]*}" version="${GITHUB_REF_NAME#"${GITHUB_REF_NAME%%-v[0-9]*}"-v}"
+          else
+            mod="$PICKED" version="dev-${GITHUB_SHA::7}"
+          fi
+          . scripts/mod.sh
+          use_mod "$mod"
+          [ "$GITHUB_REF_TYPE" != "tag" ] || scripts/release-notes.sh "$mod" "$version" > release-notes.md
+          { echo "mod=$mod"; echo "version=$version"; echo "project=$MOD_PROJECT"; echo "title=$MOD_TITLE"; } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
 
       - name: Build plugin
-        run: dotnet build src/SpicyWeeks/SpicyWeeks.csproj -c Release
+        run: dotnet build "src/${{ steps.mod.outputs.project }}" -c Release
 
       - name: Package
         id: package
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          [ "$GITHUB_REF_TYPE" = "tag" ] || version="dev-${GITHUB_SHA::7}"
-          echo "zip=$(scripts/package.sh "$version")" >> "$GITHUB_OUTPUT"
+        run: echo "zip=$(scripts/package.sh "${{ steps.mod.outputs.mod }}" "${{ steps.mod.outputs.version }}")" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SpicyWeeks
+          name: ${{ steps.mod.outputs.project }}
           path: ${{ steps.package.outputs.zip }}
 
       - name: Publish release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.mod.outputs.version }}
         run: |
-          scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > release-notes.md
-          prerelease=""; case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease";; esac
-          gh release create "$GITHUB_REF_NAME" "${{ steps.package.outputs.zip }}" --title "Spicy Weeks $GITHUB_REF_NAME" --notes-file release-notes.md $prerelease
+          prerelease=""; case "$VERSION" in *-*) prerelease="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" "${{ steps.package.outputs.zip }}" --title "${{ steps.mod.outputs.title }} v$VERSION" --notes-file release-notes.md $prerelease

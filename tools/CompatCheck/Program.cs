@@ -58,10 +58,36 @@ void CheckReferences(string path)
     var types = module.GetTypeReferences().Where(t => available.Contains(Scope(t))).ToList();
     foreach (var type in types.Where(t => t.Resolve() == null)) problems.Add($"missing type {type.FullName}");
     foreach (var member in members.Where(m => !Resolves(m))) problems.Add($"missing member {member.FullName}");
+    // Unity methods the game does not use are stripped from it; interop then has a stub that only throws.
+    foreach (var member in members.Where(m => Resolves(m) && IsThrowingStub(m))) problems.Add($"stripped from the game: {member.FullName}");
+    // Restored Unity methods can also call something that does not exist, which only fails when they run.
+    var visited = new Dictionary<string, string>();
+    foreach (var member in members.OfType<MethodReference>().Where(m => Resolves(m) && !IsThrowingStub(m)))
+        if (Broken(member, visited, 0) is { } why) problems.Add($"fails when called: {member.FullName} ({why})");
     Console.WriteLine($"  {Path.GetFileName(path)}: {types.Count} game types and {members.Count} members referenced");
 }
 
 static string Scope(TypeReference type) => type.GetElementType().Scope.Name;
+
+// What a method would trip over, following the calls it makes inside the game's assemblies; null if nothing.
+static string Broken(MethodReference reference, Dictionary<string, string> visited, int depth)
+{
+    if (visited.TryGetValue(reference.FullName, out var known)) return known;
+    visited[reference.FullName] = null;
+    MethodDefinition method;
+    try { method = reference.Resolve(); }
+    catch (AssemblyResolutionException) { return null; }
+    if (method == null) return visited[reference.FullName] = $"no {reference.FullName}";
+    if (!method.HasBody || depth > 6) return null;
+    if (IsThrowingStub(method)) return visited[reference.FullName] = $"stripped {method.FullName}";
+    foreach (var called in method.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>())
+        if (called.DeclaringType is not ArrayType && Broken(called, visited, depth + 1) is { } why) return visited[reference.FullName] = why;
+    return null;
+}
+
+static bool IsThrowingStub(MemberReference member) =>
+    member.Resolve() is MethodDefinition { HasBody: true } method
+    && method.Body.Instructions.Any(i => i.Operand is string text && text.Contains("unstripping failed"));
 
 static bool Resolves(MemberReference member)
 {

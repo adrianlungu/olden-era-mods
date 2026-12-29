@@ -5,6 +5,7 @@ Mods for **Heroes of Might and Magic: Olden Era**, built on the [BepInEx](https:
 | Mod | What it does |
 |---|---|
 | [Spicy Weeks](#spicy-weeks) | Heroes 3-style monster invasion weeks, and bans week effects you don't enjoy. |
+| [H3raldry](#h3raldry) | Makes the map and battles look closer to Heroes 3, and easier to read. |
 
 ## Installing a mod
 
@@ -20,19 +21,20 @@ Everything needed is in the zip, BepInEx included.
 **Is it working?** After starting the game, `BepInEx/LogOutput.log` should exist in the game folder
 and list the mod, e.g. `Loading [Spicy Weeks ...]`.
 
-**Playing with friends:** everyone needs **the same mod versions** and **the same settings files**.
+**Playing with friends:** for Spicy Weeks, everyone needs **the same version** and **the same settings file**.
 If one player changes a setting, the games will drift apart and desync.
-Simplest: everyone installs the same zips and nobody edits the settings.
+Simplest: everyone installs the same zip and nobody edits the settings. H3raldry only changes your own picture, so the
+others don't need it.
 
 **Uninstall:** delete `winhttp.dll` from the game folder to turn all mods off. To remove everything,
 also delete the `BepInEx` and `dotnet` folders.
 
 **After a game update:** the first start takes a few extra minutes again. Mods are made to keep working after most
-updates *(Spicy Weeks v0.12.0+)*. If one does break, the game still runs normally, just without the affected features,
+updates *(Spicy Weeks v0.12.0+, H3raldry)*. If one does break, the game still runs normally, just without the affected features,
 and `BepInEx/LogOutput.log` says what is off.
 
 **Mac (Wine, CrossOver, Whisky):** the mods work under Wine with two extra settings in the Wine bottle.
-See *MAC* in [`packaging/INSTALL.txt`](packaging/INSTALL.txt).
+See *MAC* in [`packaging/spicy-weeks/INSTALL.txt`](packaging/spicy-weeks/INSTALL.txt).
 
 ---
 
@@ -104,14 +106,33 @@ To remove only Spicy Weeks, delete the `BepInEx/plugins/SpicyWeeks` folder.
 
 ---
 
+## H3raldry
+
+Makes Olden Era look closer to a modern Heroes 3, and makes it easier to see what's on the map.
+
+![The same map in the original game and with H3raldry](images/h3raldry-before-after.png)
+
+- **Pixelated contours** around everything you can use, coloured by kind: gold buildings, pale pickups, white towns, blue
+  own heroes, red other heroes, orange creatures. They only show on tiles you have explored.
+- **Calmer picture:** quieter ground, faded scenery, fewer colours, steady daylight, no sparkles on pickups.
+- **Animations in steps**, like sprites.
+- **Four styles:** Heroes 3, Songs of Conquest, Hoyo and Regular.
+
+Press **F1** on the map for all hotkeys, **F9** to switch the whole look on and off, **F7** for the next style.
+[All hotkeys and settings](src/H3raldry/README.md) · [changelog](src/H3raldry/CHANGELOG.md)
+
+To remove only H3raldry, delete the `BepInEx/plugins/H3raldry` folder.
+
+---
+
 ## For developers
 
-Each mod is a BepInEx 6 (IL2CPP) plugin under `src/` (Spicy Weeks: `src/SpicyWeeks`).
+Each mod is a BepInEx 6 (IL2CPP) plugin under `src/` (`src/SpicyWeeks`, `src/H3raldry`).
 
 - **Build:** `dotnet build src/SpicyWeeks -c Release`. It compiles against the reference assemblies
   in `lib/`, and copies the plugin into your local game if one is found.
 - **After a game update:** start the game once, then run `scripts/check-update.sh`. It tells you, without playing,
-  whether the mod still works on the new build. `lib/` only needs regenerating (`scripts/update-refs.sh`) when the
+  whether the mods still work on the new build. `lib/` only needs regenerating (`scripts/update-refs.sh`) when the
   code starts using game types that aren't in it yet.
-- **Release:** add the version's section to [`src/SpicyWeeks/CHANGELOG.md`](src/SpicyWeeks/CHANGELOG.md), then push a tag like `v0.9.0`. GitHub Actions builds the install zip and publishes the release.
-- **Local zip:** `scripts/package.sh 0.9.0` writes `dist/SpicyWeeks-0.9.0.zip`.
+- **Release:** add the version's section to the mod's `CHANGELOG.md`, then push a tag like `spicy-weeks-v0.12.1` or `h3raldry-v0.13.0`. GitHub Actions builds that mod's install zip and publishes the release.
+- **Local zip:** `scripts/package.sh h3raldry 0.13.0` writes `dist/H3raldry-0.13.0.zip`.

@@ -1,5 +1,7 @@
 # Agent guide
 
+Where the project stands: `.docs/progress-1.md`. Read it first, update it with each result.
+
 Olden Era Mods: BepInEx 6 (IL2CPP) plugins for Heroes of Might and Magic: Olden Era (Unity 6000.0.66, IL2CPP,
 GUPS-obfuscated), one per folder under `src/`. Current mods: Spicy Weeks (`src/SpicyWeeks`: monster invasion weeks
 on maps without their own script, i.e. random maps and unscripted hand-made maps; banned astrologer effects). Shared tooling (`lib/`, `scripts/`, `packaging/`, CI) serves all mods.
@@ -16,12 +18,20 @@ notes: `.docs/status-1.md` (git-crypt encrypted; readable once the repo is unloc
   - `GameModel.cs`: finds every obfuscated target by shape at startup. Pure reflection, no BepInEx or game references,
     because `tools/CompatCheck` compiles the same file.
   - `Game.cs`: the only place that reads or writes obfuscated members, through `GameModel`.
+- `src/H3raldry/`: Heroes 3 look for the map and battles (plan and history: `.docs/plan-2.md`). Visual only.
+  - `Catalog.cs`: object prefab → kind, from the game's own tags in Core.zip. `MapScene.cs`: changes by kind, and the survey.
+    `Contours.cs`: one line per object, explored tiles only. `PictureHook.cs`: pixels and contours, before post-processing.
+    `InnerLines.cs`: lines inside objects. `Palette.cs`: limited colours. `Ground.cs`: terrain textures. `Choppy.cs`: stepped animations.
+    `Muted.cs`/`Painter.cs`: simplified textures. `Look.cs`: light and colours. Hotkeys: one list in `LookController.cs`, shown in game with F1; keep `src/H3raldry/README.md` in step.
+    All reversible (`Restore`), each part isolated
+    (`LookController.Try`). F8 saves before/after screenshots to `BepInEx/h3raldry`: read those.
 - `tools/CompatCheck`: checks a game build without starting the game: targets found, members referenced by the DLL still
   exist, creature and week data unchanged. Run through `scripts/check-update.sh`.
 - `lib/`: reference-only assemblies to compile against. Regenerate with `scripts/update-refs.sh` only when the code needs a
   game type or member that is not in it, or after a BepInEx upgrade. A game update alone does not need it.
-- `packaging/`: shipped settings file and `INSTALL.txt` (also used as release notes).
-- `scripts/package.sh <version>`: builds the install zip. `.github/workflows/release.yml`: same, on `v*` tags.
+- `packaging/<mod>/`: shipped settings file (optional) and `INSTALL.txt` (also used as release notes). `images/`: README pictures.
+- `scripts/mod.sh`: the list of mods for the scripts. `scripts/package.sh <mod> <version>`: builds the install zip.
+  `.github/workflows/release.yml`: same, on `<mod>-v*` tags.
 
 ## Build and test loop
 
@@ -36,11 +46,13 @@ notes: `.docs/status-1.md` (git-crypt encrypted; readable once the repo is unloc
 ## After a game update
 
 1. Start the game once (BepInEx regenerates `BepInEx/interop`; if that fails with "Collection was modified", relaunch).
-2. `scripts/check-update.sh <released SpicyWeeks.dll>`: is the version players have still fine? `COMPATIBLE` plus a quick
+2. `scripts/check-update.sh <released DLLs>`: is the version players have still fine? `COMPATIBLE` plus a quick
    look in game (the log line `Injected invasion quest manager`) means no release is needed.
 3. `NOT COMPATIBLE`: each `PROBLEM` line names the target. Fix its description in `GameModel.cs`, then verify it still
    finds the right thing on older builds too: `git show <commit>:lib/Hex.dll` into a folder, and pass that folder plus
    the current interop (for dependencies) to CompatCheck.
+   It also reports Unity methods that only throw ("stripped from the game") or break inside ("fails when called"); run it on every new Unity call.
+
 The check cannot see behaviour changes behind an unchanged shape; only a game shows those.
 
 ## Rules for touching the game
@@ -81,21 +93,21 @@ The check cannot see behaviour changes behind an unchanged shape; only a game sh
 
 ## Releases
 
-1. Bump the version in **both** `src/SpicyWeeks/SpicyWeeks.csproj` and `Plugin.Version`, and in the header of
-   `packaging/olden-era-mods.spicy-weeks.cfg` if settings changed (add new settings there too; it ships to players).
+1. Bump the version in **both** the mod's csproj and `Plugin.Version`; for Spicy Weeks also in the header of
+   `packaging/spicy-weeks/olden-era-mods.spicy-weeks.cfg` if settings changed (add new settings there too; it ships to players).
    Mark new features and settings in the README with the version that introduces them, e.g. `*(v0.9.0+)*`,
    since the README on `main` can be ahead of the latest release.
 2. Release notes start with the game build the mod was checked with, read from `packaging/checked-build.txt` (written by
    `scripts/check-update.sh` when it passes). Run it before releasing; the workflow fails if the line is missing. Check
    the mod in game on that exact build before tagging.
-3. Add a `## X.Y.Z` section to `src/SpicyWeeks/CHANGELOG.md`, written for players (what changed in game, new
-   settings). The release notes are that section plus `packaging/INSTALL.txt` (`scripts/release-notes.sh`); the
+3. Add a `## X.Y.Z` section to the mod's `CHANGELOG.md`, written for players (what changed in game, new
+   settings). The release notes are that section plus `packaging/<mod>/INSTALL.txt` (`scripts/release-notes.sh`); the
    workflow fails if the section is missing.
-4. Commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow builds and publishes the zip.
-   Tags with a suffix (`v0.10.0-beta`, for the game's public test branch) publish as a GitHub pre-release.
-5. The pipeline currently assumes a single mod (`v*` tags build only Spicy Weeks). **When a second mod is added**,
-   switch to per-mod tags (e.g. `spicy-weeks-v0.9.0`, `other-mod-v0.1.0`): the workflow derives the mod and version
-   from the tag, builds and packages only that mod, and titles the release after it; `package.sh` takes the mod name.
+4. Commit, then `git tag <mod>-vX.Y.Z && git push origin <mod>-vX.Y.Z` (`spicy-weeks-v0.12.1`, `h3raldry-v0.13.0`). The
+   workflow takes mod and version from the tag, builds and publishes that mod's zip.
+   Versions with a suffix (`-beta`, for the game's public test branch) publish as a GitHub pre-release.
+   Tags without a mod name (`v0.12.0` and older) are Spicy Weeks from before there were two mods; they no longer trigger anything.
+5. A new mod: add it to `scripts/mod.sh`, the choice list in the workflow, and a `packaging/<mod>/INSTALL.txt`.
 
 ## Docs and repo hygiene
 

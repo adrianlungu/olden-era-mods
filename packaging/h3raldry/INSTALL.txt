@@ -1,0 +1,47 @@
+H3raldry for Heroes of Might and Magic: Olden Era
+=================================================
+
+Makes the adventure map and battles look closer to Heroes 3, and easier to read.
+It only changes the picture, never the game.
+
+INSTALL (Windows)
+-----------------
+1. Close the game.
+2. In Steam: right-click Olden Era > Manage > Browse local files.
+3. Extract everything from this zip into that folder, keeping the folder structure.
+   You should end up with winhttp.dll and a BepInEx folder next to HeroesOldenEra.exe.
+   Already using another mod from this project? Extract over it; your settings stay.
+4. Start the game. The FIRST start takes a few extra minutes on the splash screen while
+   BepInEx prepares itself; later starts are normal.
+
+USING IT
+--------
+Press F1 on the map for the list of hotkeys. F9 switches the whole look on and off,
+F7 changes the style. More settings, after the first start:
+BepInEx/config/olden-era-mods.h3raldry.cfg
+
+MULTIPLAYER
+-----------
+Only you see it. The other players do not need H3raldry or the same settings.
+
+UNINSTALL
+---------
+Delete the BepInEx/plugins/H3raldry folder. To turn all mods off, delete winhttp.dll
+from the game folder; to remove everything, also delete the BepInEx and dotnet folders.
+
+GAME UPDATES
+------------
+The first start after a game update takes a few extra minutes again. If an update breaks
+part of the mod, the game still runs without that part, and BepInEx/LogOutput.log says
+what is off.
+
+MAC (CrossOver / Whisky / other Wine wrappers)
+----------------------------------------------
+Under Wine three extra steps are needed, all inside the Wine bottle:
+1. DLL override for HeroesOldenEra.exe: winhttp = native,builtin
+   (registry: HKCU\Software\Wine\AppDefaults\HeroesOldenEra.exe\DllOverrides,
+   value name "*winhttp" if the bottle has a global "*winhttp" entry).
+2. Environment variable DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 for the bottle
+   (registry: HKCU\Environment), otherwise .NET crashes on Wine's icu.dll.
+3. Nothing else: the Unity libraries BepInEx would normally download are already included
+   (BepInEx/unity-libs), because .NET under Wine cannot make HTTPS requests.
